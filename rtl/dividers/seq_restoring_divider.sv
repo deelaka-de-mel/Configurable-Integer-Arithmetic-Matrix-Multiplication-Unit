@@ -25,6 +25,8 @@ module seq_restoring_divider #(
     logic [W-1:0] Q;
     logic [W-1:0] M;
 
+    logic [2*W:0] AQ;
+
     assign A = AQ[2*W:W];
     assign Q = AQ[W-1:0];
 
@@ -72,7 +74,6 @@ module seq_restoring_divider #(
     end
 
     //computation
-    logic [2*W:0] AQ;
     logic [2*W:0] AQ_next;
     logic [2*W:0] shifted_AQ;
     // perform combinational ops during clock cycle

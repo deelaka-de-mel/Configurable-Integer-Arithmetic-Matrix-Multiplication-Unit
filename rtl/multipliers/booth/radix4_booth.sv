@@ -8,16 +8,18 @@ module radix4_booth#(
 		output logic [2*N-1:0] result);
 	
 	localparam int ITERATIONS = (N + 1) / 2;
+	localparam int DIGIT_W = 2*ITERATIONS;
+	localparam int COUNT_W = (ITERATIONS > 1) ? $clog2(ITERATIONS) : 1;
 		
 	typedef enum logic [1:0] {IDLE, LOAD, CALCULATE, DONE} state_t;
 	state_t state, next_state;
 	
-	logic signed [2*N+1:0] accumulator, next_accumulator, shifted;
-	logic [7:0]   counter;
-	logic [N:0] M_bar, M_ext;
-	logic [N:0] M_2, M_2_bar;
+	logic signed [2*DIGIT_W+2:0] accumulator, next_accumulator, shifted;
+	logic [COUNT_W-1:0] counter;
+	logic [DIGIT_W+1:0] M_bar, M_ext;
+	logic [DIGIT_W+1:0] M_2, M_2_bar;
 	
-	assign M_ext = {M[N-1],M};  //extended M
+	assign M_ext = {{(DIGIT_W+2-N){M[N-1]}}, M};  //extended M
 	assign M_bar = ~M_ext + 1'b1;   //twos complement of M
 	assign M_2  = M_ext << 1;	//2*M
 	assign M_2_bar = ~M_2 + 1'b1;
@@ -39,7 +41,7 @@ module radix4_booth#(
 			
 				IDLE : done <=0;
 				LOAD : begin
-					accumulator <= {{(N+1){1'b0}},Q,1'b0};
+					accumulator <= {{(DIGIT_W+2){1'b0}}, {(DIGIT_W-N){Q[N-1]}}, Q, 1'b0};
 					counter<=0;
 					
 				end
@@ -89,17 +91,17 @@ module radix4_booth#(
 				  // +0
 
 			3'b001,
-		   3'b010: next_accumulator = accumulator + {M_ext,{(N+1){1'b0}}};
+		   3'b010: next_accumulator = accumulator + {M_ext,{(DIGIT_W+1){1'b0}}};
 				  // +M
 
-			3'b011: next_accumulator = accumulator + {M_2,{(N+1){1'b0}}};
+			3'b011: next_accumulator = accumulator + {M_2,{(DIGIT_W+1){1'b0}}};
 				  // +2M
 
-			3'b100: next_accumulator = accumulator + {M_2_bar,{(N+1){1'b0}}};
+			3'b100: next_accumulator = accumulator + {M_2_bar,{(DIGIT_W+1){1'b0}}};
 				  // -2M
 
 			3'b101,
-			3'b110: next_accumulator = accumulator + {M_bar,{(N+1){1'b0}}};
+			3'b110: next_accumulator = accumulator + {M_bar,{(DIGIT_W+1){1'b0}}};
         // -M
 			default : ;
 			

@@ -1,19 +1,22 @@
 module config_matrix_mult#(
 	parameter int N=3,
-	parameter int W=8
+	parameter int W=8,
+	parameter int ACC_W=2*W+$clog2(N)
 	)(input logic signed [W-1:0] A [0:N-1][0:N-1],
 	  input logic signed [W-1:0] B [0:N-1][0:N-1],
 	  input logic clk,start,reset,
 	  output logic done,
-	  output logic signed [2*W-1:0] result [0:N-1][0:N-1]
+	  output logic signed [ACC_W-1:0] result [0:N-1][0:N-1]
 	  );
 	  
 	  typedef enum logic [2:0] {IDLE, LOAD_MULT,MULT_START, MULT_WAIT,ACCUMULATE,LOAD_C, NEXT_INDEX, DONE} state_t;
 	  state_t state, next_state;
 
 	    
-	  logic signed [2*W+1:0] accumulator, mult_intermediate;
-	  logic [2:0] k, row, col, next_k, next_row, next_col;
+	  logic signed [ACC_W-1:0] accumulator;
+	  logic signed [2*W-1:0] mult_intermediate;
+	  localparam int INDEX_W = (N > 1) ? $clog2(N) : 1;
+	  logic [INDEX_W-1:0] k, row, col, next_k, next_row, next_col;
 	  logic start_mult, mult_done, all_done,next_all_done;
 	  logic signed [W-1:0] M,Q;
 	  
@@ -29,10 +32,10 @@ module config_matrix_mult#(
 				  next_k = 0;
 				  if (col == N-1) begin
 						next_col = 0;
-						if (row == N-1) next_all_done = 3'd1;
-						else next_row = row + 3'd1;
-				  end else next_col = col + 3'd1;
-			 end else next_k = k + 3'd1;
+						if (row == N-1) next_all_done = 1'b1;
+						else next_row = row + 1'b1;
+				  end else next_col = col + 1'b1;
+			 end else next_k = k + 1'b1;
 		end
 	  
 	  always_comb begin
@@ -66,6 +69,8 @@ module config_matrix_mult#(
 	 
 		if (reset) begin
 			 state <= IDLE;
+			 done <= 1'b0;
+			 start_mult <= 1'b0;
 			 
 		end
 		
@@ -97,14 +102,15 @@ module config_matrix_mult#(
 								
 				ACCUMULATE : begin
 				               accumulator <= accumulator + mult_intermediate;
-									k   <= next_k;
-								   col <= next_col;
-								   row <= next_row;
+									if (k != N-1) k <= next_k;
 								   all_done <= next_all_done;
 								end
 								
 				LOAD_C : begin
 								result[row][col] <= accumulator;
+									k <= next_k;
+									col <= next_col;
+									row <= next_row;
 								accumulator <= 0;
 							end
 							
