@@ -44,3 +44,16 @@
 | benchmark/SAFETY.md | Records the read-only default TimeQuest review and the 8-bit validation. |
 | benchmark/restricted-results.csv, benchmark/restricted-stages.csv, benchmark/restricted-evidence.zip | Record the restricted follow-up without replacing the earlier dataset or evidence archive. |
 | report/refresh.py, report/main.tex, report/main.pdf | Refresh the existing report from the restricted snapshot and preserve measurement provenance and limitations. |
+
+## Module-level testbench coverage
+
+| File | Change |
+| --- | --- |
+| testbench/adders_unit_tb.sv | Adds exhaustive one-bit and reset/timing-aware serial adder tests. |
+| testbench/multiplier_units_tb.sv | Adds fixed-array, Booth encoder, compressor, and draft multiplier checks. |
+| testbench/divider_units_tb.sv | Adds independent restoring-stage and registered-divider pipeline tests. |
+| testbench/systolic_pe_unit_tb.sv | Checks both processing elements for forwarding, valid gating, full signed MAC and reset/clear. |
+| testbench/spi_units_tb.sv | Adds receiver and wrapper benches for the current SPI interfaces. |
+| benchmark/module_tests.py | Adds explicit per-module Questa source lists and records results under the existing guard. |
+| benchmark/simulate.py | Shares the guarded Questa launcher between unit and arithmetic suites. |
+| testbench/README.md | Maps all RTL sources to existing or new benches and documents commands and draft limitations. |

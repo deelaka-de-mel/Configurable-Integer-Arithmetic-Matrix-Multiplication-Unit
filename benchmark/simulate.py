@@ -6,14 +6,32 @@ import re
 
 from run import COMBINATIONAL, DIVIDERS, MATRICES, WIDTHS, ROOT, design, jobs, parse_jobs
 
-QUESTA = Path(os.environ.get('QUESTA_BIN', 'C:/intelFPGA_lite/22.1std/questa_fse/win64'))
+QUESTA = Path(os.environ.get('QUESTA_BIN', 'C:/intelFPGA_lite/22.1std/questa_fse/win64')).resolve()
 SIGNED_CORES = ('booth2', 'booth4', 'wallace')
 STATES = {'seq_shift': 2, 'booth2': 2, 'booth4': 2, 'divider': 2, 'nonrestoring': 1}
 SUMMARY = re.compile(r'RESULT tests=(\d+) compute=(\d+) latency=(\d+) ii=(\d+)')
 
 
-def simulate(output, name, size, signed):
+def run_questa(out, sources, top, defines=(), params=(), timeout=300):
+    """Compile and run one explicit-source simulation in a fresh case directory."""
     from windows_guard import run_guarded
+
+    commands = [
+        ('vlib', ['work']),
+        ('vlog', ['-sv', *defines, *map(str, sources)]),
+        ('vsim', ['-c', '-onfinish', 'stop', '-voptargs=-suppress 14408', '-suppress', '16154',
+                  *params, f'work.{top}', '-do', 'run -all; quit -f']),
+    ]
+    for stage, args in commands:
+        command = [str(QUESTA / f'{stage}.exe'), *args]
+        with (out / f'{stage}.log').open('xb') as log, (out / f'{stage}.memory.jsonl').open('x') as events:
+            status, detail = run_guarded(command, out, log, events, timeout)
+        if status != 'passed':
+            return stage, status, detail
+    return 'vsim', 'passed', ''
+
+
+def simulate(output, name, size, signed):
     suffix = '_signed' if signed else ''
     out = output / f'{name}_{size}{suffix}'
     out.mkdir(parents=True)
@@ -36,18 +54,9 @@ def simulate(output, name, size, signed):
         if name in STATES:
             defines = [f'+define+SCALAR_COMPUTE_STATE={STATES[name]}']
     testbench = ROOT.parent / 'testbench' / f'{top}.sv'
-    commands = [
-        ('vlib', ['work']),
-        ('vlog', ['-sv', *defines, *map(str, sources), 'bench.sv', str(testbench)]),
-        ('vsim', ['-c', '-onfinish', 'stop', '-voptargs=-suppress 14408', '-suppress', '16154',
-                  *params, f'work.{top}', '-do', 'run -all; quit -f']),
-    ]
-    for stage, args in commands:
-        command = [str(QUESTA / f'{stage}.exe'), *args]
-        with (out / f'{stage}.log').open('xb') as log, (out / f'{stage}.memory.jsonl').open('x') as events:
-            status, detail = run_guarded(command, out, log, events, 300)
-        if status != 'passed':
-            return f'{stage} {status}: {detail}'
+    stage, status, detail = run_questa(out, [*sources, out/'bench.sv', testbench], top, defines, params)
+    if status != 'passed':
+        return f'{stage} {status}: {detail}'
     transcript = (out / 'vsim.log').read_text(errors='replace')
     result = SUMMARY.search(transcript)
     if not result or re.search(r'\*\* (Fatal|Error):', transcript):
