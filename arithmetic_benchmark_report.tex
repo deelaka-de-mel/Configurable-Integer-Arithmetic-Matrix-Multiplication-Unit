@@ -53,7 +53,6 @@
 \vfill
 {\large\textbf{\studentname}\par Index No.: \indexnumber\par}
 \vspace{8mm}
-{\large Report dated \reportdate\par}
 \vspace{10mm}
 \end{titlepage}
 \hypersetup{pageanchor=true}
@@ -92,55 +91,93 @@ Repository revision & \ip{ef0e5a8} and the benchmark variants in the appendix\\
 The wrapper registers the input and output buses, so the fitted LE and FF counts include this storage and any wrapper logic that remains after synthesis. The Booth multiplier comparisons use zero-extended operands to implement unsigned multiplication. Radix-2 adds one input bit, and the even-width radix-4 candidates add two. Only the low $2W$ product bits are exported. This comparison characterizes unsigned use of the Booth cores. The signed matrix benchmark uses the signed 8-bit radix-2 Booth core directly in the sequential design.
  
 The device supports 154 user I/O pins. Virtual pins let the Fitter retain the full-width operands and observable results while avoiding package pin limits. The SDC constrains the internal clock. Board-level I/O timing is outside this experiment. Scalar and matrix operands are held stable through multi-cycle operations.
-\section{Selection criteria}
-Fitted logic elements are the primary resource metric. FFs, 9-bit embedded multiplier elements and RAM bits are recorded separately. If $L$ is the number of clock periods between the edge that samples the request and the edge that produces the registered result, and $II$ is the measured initiation interval, then
-\[
-T_{\rm exec}=1000L/f\;\text{ns},\qquad
-\mathrm{Throughput}=10^6 f/II\;\text{operations/s}.
-\]
-The frequency $f$ is the restricted Fmax reported by TimeQuest at the slow 85$^\circ$C corner. The one-cycle latency of the combinational cores includes the transfer between their input and output registers. Fmax-based latency is an estimate from static timing and simulation.
+\section{Timing analysis}
 
-The results file also gives throughput and area--delay product, computed as fitted LEs times $T_{\rm exec}$. The appendix gives setup slack at the 100 MHz target. A negative value indicates a fitted design that misses the target. NF indicates fitter failure. NT indicates an unavailable or untested configuration. Incomplete indicates a synthesis run that ended without a fit report. A dash indicates a missing measurement. Rankings require passing functional checks and post-fit data.
+\subsection{Timing parameters}
+
+\begin{table}[!htbp]\centering\small
+\caption{Definitions of timing constraints and slack.}
+\begin{tabularx}{\textwidth}{@{}lY@{}}\toprule
+Parameter & Meaning\\\midrule
+Worst-case setup slack & Smallest margin remaining against the maximum delay constraint across the analyzed paths.\\
+Worst-case hold slack & Smallest margin remaining against the minimum delay constraint across the analyzed paths.\\
+Maximum delay constraint & Upper limit on the permitted delay for the specified path or path group.\\
+Minimum delay constraint & Lower limit on the permitted delay for the specified path or path group.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\FloatBarrier
+
+\subsection{Calculate maximum propagation delay}
+
+For combinational paths analyzed under the same maximum delay constraint, subtract the worst-case setup slack from that constraint to obtain the maximum propagation delay:
+\[
+T_{pd(\max)} = T_{\mathrm{max\_constraint}} - T_{\mathrm{setup\_slack}}.
+\]
+Use the constraint and slack from the same TimeQuest analysis and timing corner. The setup slack must come from the combinational maximum-delay check. A registered setup report may also include clock-to-output delay, register setup time, and clock effects.
 
 
 \section{Restricted timing experiments}
 New Quartus stages ran one at a time with two Quartus processors and a 6 GiB Windows Job Object commit cap. The guarded TimeQuest script reports one setup corner and a clock frequency summary. Reported setup slack uses the experiment's 10 ns SDC and does not include board I/O delays. The estimate at restricted Fmax serves the architecture comparison. Negative setup slack indicates that a design missed the 100 MHz target.
  
-The tables distinguish measured timing, resource-limited timing, tool failure and unavailable measurements. Cycle counts come from RTL simulation. An estimated execution time is shown only where timing and passing RTL measurements are both present. A blank timing result has no implied frequency or latency. Prior results are included when the wrapper and RTL sources match.
+Cycle counts come from RTL simulation. The benchmark tables include propagation delay ($T_{pd}$). A dash in the propagation-delay column indicates that no direct propagation-delay measurement was available. Prior results are included when the wrapper and RTL sources match.
 
 
 \chapter{Part A: Integer Multiplier Architecture Selection}
 
+\section{Architectures explored}
+
+Let \(W\) be the unsigned operand width. Latency is measured from the sampled request to the registered result. Combinational cores take one cycle between the benchmark registers.
+
+\textbf{Configurable array (combinational, 1 cycle).}
+AND gates generate the partial products. An array of full adders sums the shifted rows into the \(2W\)-bit product.
+
+\textbf{Combinational shift-and-add (1 cycle).}
+A chain of \(W\) stages checks one multiplier bit per stage. Each stage conditionally adds the multiplicand to the upper half of the running value, then shifts the value right.
+
+\textbf{Sequential shift-and-add (\(W+4\) cycles).}
+One conditional-add and shift datapath processes one multiplier bit per clock for \(W\) iterations. Control and benchmark registers account for the other four cycles.
+
+\textbf{Radix-2 Booth (sequential, \(W+5\) cycles).}
+Each iteration examines two adjacent multiplier bits to choose an add, subtract, or no-op, then shifts right arithmetically by one bit. The unsigned benchmark zero-extends each operand by one bit, giving \(W+1\) iterations.
+
+\textbf{Radix-4 Booth (sequential, \(W/2+5\) cycles).}
+Each overlapping three-bit window selects \(0\), \(\pm1\), or \(\pm2\) times the multiplicand. The core adds the selected multiple and shifts right arithmetically by two bits. Zero-extending each even-width operand by two bits gives \(W/2+1\) iterations.
+
+\textbf{Booth--Wallace (combinational, 1 cycle).}
+Parallel radix-4 Booth encoders produce the partial products. A Wallace tree of 3-to-2 carry-save compressors reduces the rows and correction bits to two rows, which a final adder combines.
+
+\clearpage
 \section{Small widths}
 
 \small
 
-\begin{longtable}{@{}rlrrrrrl@{}}
+\begin{longtable}{@{}rlrrrrr@{}}
 \caption{Small widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endhead
-8 & Configurable array & 129 & 34 & 100.93 & 1 & 9.91 & Measured\\
-8 & Combinational shift-and-add & 130 & 34 & 75.59 & 1 & 13.23 & Measured\\
-8 & Sequential shift-and-add & 92 & 75 & 250.00 & 12 & 48.00 & Measured\\
-8 & Radix-2 Booth & 136 & 83 & 177.68 & 13 & 73.17 & Measured\\
-8 & Radix-4 Booth & 178 & 80 & 139.41 & 9 & 64.56 & Measured\\
-8 & Booth--Wallace & 188 & 34 & 128.44 & 1 & 7.79 & Measured\\
-16 & Configurable array & 517 & 66 & 40.58 & 1 & 24.64 & Measured\\
-16 & Combinational shift-and-add & 514 & 66 & 31.81 & 1 & 31.44 & Measured\\
-16 & Sequential shift-and-add & 166 & 140 & 226.55 & 20 & 88.28 & Measured\\
-16 & Radix-2 Booth & 231 & 147 & 166.36 & 21 & 126.23 & Measured\\
-16 & Radix-4 Booth & 312 & 145 & 140.65 & 13 & 92.43 & Measured\\
-16 & Booth--Wallace & 679 & 66 & 107.38 & 1 & 9.31 & Measured\\
-32 & Configurable array & 2,067 & 130 & 17.37 & 1 & 57.57 & Measured\\
-32 & Combinational shift-and-add & 2,036 & 130 & 11.39 & 1 & 87.80 & Measured\\
-32 & Sequential shift-and-add & 334 & 269 & 192.20 & 36 & 187.30 & Measured\\
-32 & Radix-2 Booth & 423 & 275 & 136.89 & 37 & 270.29 & Measured\\
-32 & Radix-4 Booth & 572 & 274 & 133.56 & 21 & 157.23 & Measured\\
-32 & Booth--Wallace & 2,569 & 130 & 93.14 & 1 & 10.74 & Measured\\
+8 & Configurable array & 129 & 34 & 100.93 & 1 & \pending\\
+8 & Combinational shift-and-add & 130 & 34 & 75.59 & 1 & \pending\\
+8 & Sequential shift-and-add & 92 & 75 & 250.00 & 12 & \pending\\
+8 & Radix-2 Booth & 136 & 83 & 177.68 & 13 & \pending\\
+8 & Radix-4 Booth & 178 & 80 & 139.41 & 9 & \pending\\
+8 & Booth--Wallace & 188 & 34 & 128.44 & 1 & \pending\\
+16 & Configurable array & 517 & 66 & 40.58 & 1 & \pending\\
+16 & Combinational shift-and-add & 514 & 66 & 31.81 & 1 & \pending\\
+16 & Sequential shift-and-add & 166 & 140 & 226.55 & 20 & \pending\\
+16 & Radix-2 Booth & 231 & 147 & 166.36 & 21 & \pending\\
+16 & Radix-4 Booth & 312 & 145 & 140.65 & 13 & \pending\\
+16 & Booth--Wallace & 679 & 66 & 107.38 & 1 & \pending\\
+32 & Configurable array & 2,067 & 130 & 17.37 & 1 & \pending\\
+32 & Combinational shift-and-add & 2,036 & 130 & 11.39 & 1 & \pending\\
+32 & Sequential shift-and-add & 334 & 269 & 192.20 & 36 & \pending\\
+32 & Radix-2 Booth & 423 & 275 & 136.89 & 37 & \pending\\
+32 & Radix-4 Booth & 572 & 274 & 133.56 & 21 & \pending\\
+32 & Booth--Wallace & 2,569 & 130 & 93.14 & 1 & \pending\\
 \bottomrule
 \end{longtable}
 
@@ -150,31 +187,32 @@ Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
 
 \small
 
-\begin{longtable}{@{}rlrrrrrl@{}}
+\begin{longtable}{@{}rlrrrrr@{}}
 \caption{Large widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endhead
-64 & Configurable array & 8,239 & 258 & 8.11 & 1 & 123.30 & Measured\\
-64 & Combinational shift-and-add & 8,177 & 258 & 4.81 & 1 & 207.90 & Measured\\
-64 & Sequential shift-and-add & 657 & 526 & 144.15 & 68 & 471.73 & Measured\\
-64 & Radix-2 Booth & 824 & 531 & 120.31 & 69 & 573.52 & Measured\\
-64 & Radix-4 Booth & 1,086 & 531 & 112.61 & 37 & 328.57 & Measured\\
-64 & Booth--Wallace & 9,733 & 258 & 64.12 & 1 & 15.60 & Measured\\
-128 & Configurable array & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \textemdash{} & Unavailable\\
-128 & Combinational shift-and-add & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \textemdash{} & Unavailable\\
-128 & Sequential shift-and-add & 1,296 & 1,039 & 104.83 & 132 & 1,259.18 & Measured\\
-128 & Radix-2 Booth & 1,559 & 1,043 & 86.63 & 133 & 1,535.26 & Measured\\
-128 & Radix-4 Booth & 2,138 & 1,044 & 82.36 & 69 & 837.79 & Measured\\
-128 & Booth--Wallace & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \textemdash{} & No fit\\
+64 & Configurable array & 8,239 & 258 & 8.11 & 1 & \pending\\
+64 & Combinational shift-and-add & 8,177 & 258 & 4.81 & 1 & \pending\\
+64 & Sequential shift-and-add & 657 & 526 & 144.15 & 68 & \pending\\
+64 & Radix-2 Booth & 824 & 531 & 120.31 & 69 & \pending\\
+64 & Radix-4 Booth & 1,086 & 531 & 112.61 & 37 & \pending\\
+64 & Booth--Wallace & 9,733 & 258 & 64.12 & 1 & \pending\\
+128 & Configurable array & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
+128 & Combinational shift-and-add & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
+128 & Sequential shift-and-add & 1,296 & 1,039 & 104.83 & 132 & \pending\\
+128 & Radix-2 Booth & 1,559 & 1,043 & 86.63 & 133 & \pending\\
+128 & Radix-4 Booth & 2,138 & 1,044 & 82.36 & 69 & \pending\\
+128 & Booth--Wallace & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
 \bottomrule
 \end{longtable}
 
 \normalsize
 
+\clearpage
 \section{Selection across widths}
 
 \begin{longtable}{@{}lp{0.38\textwidth}p{0.38\textwidth}@{}}
@@ -203,27 +241,40 @@ The signed radix-4 core was corrected to widen the partial product that can aris
 
 \chapter{Part B: Integer Divider Architecture Selection}
 
+\section{Architectures explored}
+
+Let \(W\) be the unsigned operand width. Latency includes the benchmark registers. For a zero divisor, all three designs return an all-ones quotient and the original dividend as the remainder.
+
+\textbf{Sequential restoring (\(W+3\) cycles).}
+One datapath shifts in one dividend bit and tentatively subtracts the divisor each clock for \(W\) iterations. A negative trial result keeps the shifted remainder and yields a zero quotient bit. A nonnegative result keeps the difference and yields a one.
+
+\textbf{Unrolled restoring (combinational, 1 cycle).}
+A chain of \(W\) copies of the restoring step computes the quotient and remainder between the benchmark registers. The wrapper can accept a new request each clock cycle when timing closes.
+
+\textbf{Sequential non-restoring (\(W+3\) cycles).}
+The divider shifts in one dividend bit per clock for \(W\) iterations. It adds the divisor if the previous partial remainder was negative and subtracts it otherwise. The new sign determines the quotient bit. A final correction adds the divisor back if the remainder is negative.
+
 \section{Small widths}
 
 \small
 
-\begin{longtable}{@{}rlrrrrrl@{}}
+\begin{longtable}{@{}rlrrrrr@{}}
 \caption{Small widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endhead
-8 & Sequential restoring & 87 & 66 & 222.62 & 11 & 49.41 & Measured\\
-8 & Unrolled restoring & 139 & 34 & 55.12 & 1 & 18.14 & Measured\\
-8 & Sequential non-restoring & 107 & 83 & 161.86 & 11 & 67.96 & Measured\\
-16 & Sequential restoring & 153 & 123 & 218.39 & 19 & 87.00 & Measured\\
-16 & Unrolled restoring & 533 & 66 & 20.69 & 1 & 48.33 & Measured\\
-16 & Sequential non-restoring & 196 & 156 & 199.72 & 19 & 95.13 & Measured\\
-32 & Sequential restoring & 293 & 236 & 165.95 & 35 & 210.91 & Measured\\
-32 & Unrolled restoring & 2,087 & 130 & 7.24 & 1 & 138.12 & Measured\\
-32 & Sequential non-restoring & 368 & 301 & 176.40 & 35 & 198.41 & Measured\\
+8 & Sequential restoring & 87 & 66 & 222.62 & 11 & \pending\\
+8 & Unrolled restoring & 139 & 34 & 55.12 & 1 & \pending\\
+8 & Sequential non-restoring & 107 & 83 & 161.86 & 11 & \pending\\
+16 & Sequential restoring & 153 & 123 & 218.39 & 19 & \pending\\
+16 & Unrolled restoring & 533 & 66 & 20.69 & 1 & \pending\\
+16 & Sequential non-restoring & 196 & 156 & 199.72 & 19 & \pending\\
+32 & Sequential restoring & 293 & 236 & 165.95 & 35 & \pending\\
+32 & Unrolled restoring & 2,087 & 130 & 7.24 & 1 & \pending\\
+32 & Sequential non-restoring & 368 & 301 & 176.40 & 35 & \pending\\
 \bottomrule
 \end{longtable}
 
@@ -233,26 +284,24 @@ Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
 
 \small
 
-\begin{longtable}{@{}rlrrrrrl@{}}
+\begin{longtable}{@{}rlrrrrr@{}}
 \caption{Large widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & ns & Timing\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endhead
-64 & Sequential restoring & 580 & 461 & 137.97 & 67 & 485.61 & Measured\\
-64 & Unrolled restoring & 8,261 & 258 & \textemdash{} & 1 & \textemdash{} & Resource-limited\\
-64 & Sequential non-restoring & 715 & 590 & 143.00 & 67 & 468.53 & Measured\\
-128 & Sequential restoring & 1,133 & 910 & 94.98 & 131 & 1,379.24 & Measured\\
-128 & Unrolled restoring & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \textemdash{} & Synthesis failed\\
-128 & Sequential non-restoring & 1,366 & 1,167 & 96.10 & 131 & 1,363.16 & Measured\\
+64 & Sequential restoring & 580 & 461 & 137.97 & 67 & \pending\\
+64 & Unrolled restoring & 8,261 & 258 & \textemdash{} & 1 & \pending\\
+64 & Sequential non-restoring & 715 & 590 & 143.00 & 67 & \pending\\
+128 & Sequential restoring & 1,133 & 910 & 94.98 & 131 & \pending\\
+128 & Unrolled restoring & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
+128 & Sequential non-restoring & 1,366 & 1,167 & 96.10 & 131 & \pending\\
 \bottomrule
 \end{longtable}
 
 \normalsize
-
-\clearpage
 
 \section{Selection across widths}
 
@@ -277,38 +326,52 @@ At 16 bits, Sequential restoring uses 153 LEs. Unrolled restoring takes 48.33 ns
 At 128 bits, Sequential restoring uses 1,133 LEs. Sequential non-restoring takes 1,363.16 ns estimated and uses 1,366 LEs.
 
 
-For division by zero, all three architectures return an all-ones quotient and the input dividend as the remainder. The unrolled core uses a combinational stage per dividend bit. Its registered wrapper can accept an operation every clock cycle, subject to timing closure. This structural throughput expectation gives no clock frequency for an unmeasured width.
-
 The 64-bit unrolled divider fitted at 8,261 LEs (37.01\% of the device). Its original TimeQuest run exhausted system commit, so its timing remains resource-limited. The 128-bit unrolled design encountered a synthesis stack overflow before fitting. These are distinct limitations.
 
 
 \chapter{Part C: Matrix Multiplication Architecture Selection}
+
+\section{Architectures explored}
+
+Each design accumulates \(N\) signed products per output entry at full dot-product precision. The measured start-to-done latencies include control and register overhead.
+
+\textbf{Sequential (shared radix-2 Booth multiplier).}
+A controller visits one output entry at a time and reuses a signed 8-bit radix-2 Booth multiplier for all \(N^3\) products. It adds each product to a shared accumulator and stores the completed dot product before advancing to the next entry. The multiplier spends \(8N^3\) cycles in its compute state. Start-to-done latency is 443, 2,027, and 5,539 cycles for \(N=3,5,7\), respectively.
+
+\textbf{Systolic (inferred DSPs).}
+An \(N\times N\) clocked grid assigns one multiply-accumulate processing element to each output entry. Staggered operands move right and down. Each element accumulates a product when both inputs are valid. Quartus maps the signed multiplication operator in each element to an embedded DSP multiplier.
+
+\textbf{Systolic (custom Booth--Wallace).}
+The same clocked grid and staggered schedule use a combinational radix-4 Booth--Wallace multiplier in each processing element. The multipliers use logic elements, and each element accumulates its products in a register.
+
+Both systolic variants have a \(3N-2\)-cycle compute window (7, 13, and 19 cycles for \(N=3,5,7\)). Their measured start-to-done latencies are 10, 16, and 22 cycles, respectively.
+
+\clearpage
+\section{Benchmark results}
 
 \small
 
 \begin{longtable}{@{}rlrrrrr@{}}
 \caption{Matrix results with signed 8-bit inputs.}\\
 \toprule
-Size & Architecture & LEs & DSPs & MHz & Cycles & ns\\\midrule
+Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endfirsthead
 \toprule
-Size & Architecture & LEs & DSPs & MHz & Cycles & ns\\\midrule
+Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 \endhead
-3 & Sequential & 646 & 0 & 158.28 & 443 & 2,798.84\\
-3 & Systolic (inferred DSPs) & 712 & 9 & 110.06 & 10 & 90.86\\
-3 & Systolic (custom Booth--Wallace) & 2,075 & 0 & 98.65 & 10 & 101.37\\
-5 & Sequential & 1,590 & 0 & 166.61 & 2,027 & 12,166.14\\
-5 & Systolic (inferred DSPs) & 2,037 & 25 & 101.49 & 16 & 157.65\\
-5 & Systolic (custom Booth--Wallace) & 5,694 & 0 & 89.94 & 16 & 177.90\\
-7 & Sequential & 2,962 & 0 & 126.97 & 5,539 & 43,624.48\\
-7 & Systolic (inferred DSPs) & 5,060 & 49 & 90.00 & 22 & 244.44\\
-7 & Systolic (custom Booth--Wallace) & 12,090 & 0 & 81.36 & 22 & 270.40\\
+3 & Sequential & 646 & 0 & 158.28 & 443 & \pending\\
+3 & Systolic (inferred DSPs) & 712 & 9 & 110.06 & 10 & \pending\\
+3 & Systolic (custom Booth--Wallace) & 2,075 & 0 & 98.65 & 10 & \pending\\
+5 & Sequential & 1,590 & 0 & 166.61 & 2,027 & \pending\\
+5 & Systolic (inferred DSPs) & 2,037 & 25 & 101.49 & 16 & \pending\\
+5 & Systolic (custom Booth--Wallace) & 5,694 & 0 & 89.94 & 16 & \pending\\
+7 & Sequential & 2,962 & 0 & 126.97 & 5,539 & \pending\\
+7 & Systolic (inferred DSPs) & 5,060 & 49 & 90.00 & 22 & \pending\\
+7 & Systolic (custom Booth--Wallace) & 12,090 & 0 & 81.36 & 22 & \pending\\
 \bottomrule
 \end{longtable}
 
 \normalsize
-
-The sequential design shares a Booth multiplier. The custom systolic design uses the repository's combinational Booth--Wallace multiplier in each processing element. Each matrix comparison preserves full signed dot-product precision. The inferred-DSP implementation is a reference baseline for the cost of a device-supported multiply. The expected compute window is \(3N-2\) cycles for either systolic grid, excluding control and register overhead. The verification table records the actual observed compute cycles.
 
 \chapter{Functional Verification}
 
@@ -342,7 +405,7 @@ Booth--Wallace (signed) & 166 & 168 & 172 & 180 & 196\\
 \end{longtable}
 
 \begin{longtable}{@{}rlrrr@{}}
-\caption{Matrix RTL reference checks and observed timing.}\\
+\caption{Matrix RTL reference checks and observed cycle counts.}\\
 \toprule
 Size & Architecture & Passed & Compute cycles & Start to done\\\midrule
 \endfirsthead
@@ -437,8 +500,6 @@ The audit and raw timing evidence accompany the benchmark data. Historical 64-bi
 \raggedright
 
 \begin{thebibliography}{9}
-\bibitem{brief} Department of Electronics and Telecommunication Engineering, University of Moratuwa, \emph{Individual Project}, project brief slide dated 1 July 2026 (provided photograph).
 \bibitem{repo} D. de Mel, \emph{Configurable Integer Arithmetic \& Matrix Multiplication Unit}, GitHub repository. \url{https://github.com/deelaka-de-mel/Configurable-Integer-Arithmetic-Matrix-Multiplication-Unit}. Revision ef0e5a8.
-\bibitem{quartus} Intel/Altera, \emph{Quartus Prime documentation}, \url{https://www.intel.com/content/www/us/en/software/programmable/quartus-prime/overview.html}.
 \end{thebibliography}
 \end{document}
