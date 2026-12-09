@@ -117,6 +117,23 @@ T_{pd(\max)} = T_{\mathrm{max\_constraint}} - T_{\mathrm{setup\_slack}}.
 Use the constraint and slack from the same TimeQuest analysis and timing corner. The setup slack must come from the combinational maximum-delay check. A registered setup report may also include clock-to-output delay, register setup time, and clock effects.
 
 
+\newpage
+\subsection{Calculate operation latency}
+
+Let \(C\) be the number of clock cycles from the sampled request to the registered result, and let \(f_{\mathrm{MHz}}\) be the clock frequency in MHz. The latency in nanoseconds is
+\[
+T_{\mathrm{latency}} = C\,T_{\mathrm{clk}}
+= \frac{1000C}{f_{\mathrm{MHz}}}\,\mathrm{ns}.
+\]
+The benchmark tables use the listed maximum frequency for the first latency column and 50 MHz (a 20 ns clock period) for the second. For example, the 8-bit sequential shift-and-add multiplier takes 12 cycles and has a listed maximum frequency of 291.971 MHz:
+\[
+T_{\mathrm{latency,max\ freq}} = \frac{1000 \times 12}{291.971}\,\mathrm{ns}
+\approx 41.10\,\mathrm{ns},
+\qquad
+T_{\mathrm{latency,50\,MHz}} = 12 \times 20\,\mathrm{ns} = 240\,\mathrm{ns}.
+\]
+The 50 MHz latency applies when the design meets timing at 50 MHz.
+
 \section{Restricted timing experiments}
 New Quartus stages ran one at a time with two Quartus processors and a 6 GiB Windows Job Object commit cap. The guarded TimeQuest script reports one setup corner and a clock frequency summary. Reported setup slack uses the experiment's 10 ns SDC and does not include board I/O delays. The estimate at restricted Fmax serves the architecture comparison. Negative setup slack indicates that a design missed the 100 MHz target.
  
@@ -152,32 +169,36 @@ Parallel radix-4 Booth encoders produce the partial products. A Wallace tree of 
 
 \small
 
-\begin{longtable}{@{}rlrrrrr@{}}
+\begingroup
+\setlength{\tabcolsep}{2.75pt}
+\begin{longtable}{@{}rlrrrrrrr@{}}
 \caption{Small widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endhead
-8 & Configurable array & 129 & 34 & 100.93 & 1 & \pending\\
+8 & Configurable array & 126 & 0 & 56.066 & 1 & 17.836 & 17.84 & 20\\
 
-8 & Sequential shift-and-add & 68 & 40 & 291.971 & 12 & 3.425\\
-8 & Radix-2 Booth & 75 & 46 & 221.386 & 13 & 4.517\\
-8 & Radix-4 Booth & 122 & 40 & 154.345 & 9 & 6.479\\
-8 & Booth--Wallace & 141 & 0 & 123.381 & 1 & 8.105 \\
-16 & Configurable array & 517 & 66 & 40.58 & 1 & \pending\\
-16 & Sequential shift-and-add & 118 & 73 & 257.998 & 20 & 3.876\\
-16 & Radix-2 Booth & 137 & 78 & 208.768 & 21 & 4.790\\
-16 & Radix-4 Booth & 219 & 73 & 142.939 & 13 & 6.996\\
-16 & Booth--Wallace & 583 & 0 & 101.174 & 1 & 9.884\\
-32 & Configurable array & 2,067 & 130 & 17.37 & 1 & \pending\\
-32 & Sequential shift-and-add & 224 & 138 & 207.469 & 36 & 4.820\\
-32 & Radix-2 Booth & 240 & 142 & 193.836 & 37 & 5.159\\
-32 & Radix-4 Booth & 409 & 138 & 125.518 & 21 & 7.967\\
-32 & Booth--Wallace & 2,194 & 0 & 88.355 & 1 & 11.318\\
+8 & Sequential shift-and-add & 68 & 40 & 291.971 & 12 & 3.425 & 41.10 & 240\\
+8 & Radix-2 Booth & 75 & 46 & 221.386 & 13 & 4.517 & 58.72 & 260\\
+8 & Radix-4 Booth & 122 & 40 & 154.345 & 9 & 6.479 & 58.31 & 180\\
+8 & Booth--Wallace & 141 & 0 & 123.381 & 1 & 8.105  & 8.10 & 20\\
+16 & Configurable array & 510 & 0 & 38.503 & 1 & 25.972 & 25.97 & 20*\\
+16 & Sequential shift-and-add & 118 & 73 & 257.998 & 20 & 3.876 & 77.52 & 400\\
+16 & Radix-2 Booth & 137 & 78 & 208.768 & 21 & 4.790 & 100.59 & 420\\
+16 & Radix-4 Booth & 219 & 73 & 142.939 & 13 & 6.996 & 90.95 & 260\\
+16 & Booth--Wallace & 583 & 0 & 101.174 & 1 & 9.884 & 9.88 & 20\\
+32 & Configurable array & 2,047 & 0 & 17.023 & 1 & 58.744 & 58.74 & 20*\\
+32 & Sequential shift-and-add & 224 & 138 & 207.469 & 36 & 4.820 & 173.52 & 720\\
+32 & Radix-2 Booth & 240 & 142 & 193.836 & 37 & 5.159 & 190.88 & 740\\
+32 & Radix-4 Booth & 409 & 138 & 125.518 & 21 & 7.967 & 167.31 & 420\\
+32 & Booth--Wallace & 2,194 & 0 & 88.355 & 1 & 11.318 & 11.32 & 20\\
 \bottomrule
+\multicolumn{9}{@{}l@{}}{* 50 MHz exceeds the listed maximum.}\\
 \end{longtable}
+\endgroup
 
 \normalsize
 
@@ -185,29 +206,35 @@ Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 
 \small
 
-\begin{longtable}{@{}rlrrrrr@{}}
+\begingroup
+\setlength{\tabcolsep}{2.75pt}
+\begin{longtable}{@{}rlrrrrrrr@{}}
 \caption{Large widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endhead
-64 & Configurable array & 8,239 & 258 & 8.11 & 1 & \pending\\
+64 & Configurable array & 8,192 & 0 & 7.825 & 1 & 127.800 & 127.80 & 20*\\
 
-64 & Sequential shift-and-add & 424 & 267 & 140.588 & 68 & 7.113\\
-64 & Radix-2 Booth & 466 & 270 & 125.549 & 69 & 7.965\\
-64 & Radix-4 Booth & 796 & 267 & 103.821 & 37 & 9.632\\
-64 & Booth--Wallace & 8,604 & 0 & 93.580 & 1 & 10.686\\
-128 & Configurable array & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
-128 & Sequential shift-and-add & 829 & 524 & 105.119 & 132 & 9.513\\
-128 & Radix-2 Booth & 903 & 526 & 87.673 & 133 & 11.406\\
-128 & Radix-4 Booth & 1570 & 524 & 77.900 & 69 & 12.837\\
-128 & Booth--Wallace & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
+64 & Sequential shift-and-add & 424 & 267 & 140.588 & 68 & 7.113 & 483.68 & 1,360\\
+64 & Radix-2 Booth & 466 & 270 & 125.549 & 69 & 7.965 & 549.59 & 1,380\\
+64 & Radix-4 Booth & 796 & 267 & 103.821 & 37 & 9.632 & 356.38 & 740\\
+64 & Booth--Wallace & 8,604 & 0 & 93.580 & 1 & 10.686 & 10.69 & 20\\
+128 & Configurable array & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending & \textemdash & 20**\\
+128 & Sequential shift-and-add & 829 & 524 & 105.119 & 132 & 9.513 & 1,255.72 & 2,640\\
+128 & Radix-2 Booth & 903 & 526 & 87.673 & 133 & 11.406 & 1,517.00 & 2,660\\
+128 & Radix-4 Booth & 1570 & 524 & 77.900 & 69 & 12.837 & 885.75 & 1,380\\
+128 & Booth--Wallace & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending & \textemdash & 20**\\
 \bottomrule
+\multicolumn{9}{@{}l@{}}{* 50 MHz exceeds the listed maximum.\quad ** Timing at 50 MHz is unverified.}\\
 \end{longtable}
+\endgroup
 
 \normalsize
+
+The dashes imply the given design did not synthesize.
 
 \clearpage
 \section{Selection across widths}
@@ -228,9 +255,9 @@ Width & Minimum logic elements & Minimum estimated latency\\\midrule
 \bottomrule
 \end{longtable}
 
-At 16 bits, Sequential shift-and-add uses 166 LEs. Booth--Wallace takes 9.31 ns estimated and uses 679 LEs.
+At 16 bits, Sequential shift-and-add uses 118 LEs. Booth--Wallace has an estimated latency of 9.88 ns and uses 583 LEs.
 
-At 128 bits, Sequential shift-and-add uses 1,296 LEs. Radix-4 Booth takes 837.79 ns estimated and uses 2,138 LEs.
+At 128 bits, Sequential shift-and-add uses 829 LEs. Radix-4 Booth has an estimated latency of 885.75 ns and uses 1,570 LEs.
 
 For 64 and 128 bits, virtual pins were used to find the worst case setup slack and the maximum clock frequency possible.
 
@@ -254,25 +281,30 @@ The divider shifts in one dividend bit per clock for \(W\) iterations. It adds t
 
 \small
 
-\begin{longtable}{@{}rlrrrrr@{}}
+\begingroup
+\setlength{\tabcolsep}{2.75pt}
+\renewcommand{\arraystretch}{0.90}
+\begin{longtable}{@{}rlrrrrrrr@{}}
 \caption{Small widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endhead
-8 & Sequential restoring & 87 & 66 & 222.62 & 11 & \pending\\
-8 & Unrolled restoring & 139 & 34 & 55.12 & 1 & \pending\\
-8 & Sequential non-restoring & 107 & 83 & 161.86 & 11 & \pending\\
-16 & Sequential restoring & 153 & 123 & 218.39 & 19 & \pending\\
-16 & Unrolled restoring & 533 & 66 & 20.69 & 1 & \pending\\
-16 & Sequential non-restoring & 196 & 156 & 199.72 & 19 & \pending\\
-32 & Sequential restoring & 293 & 236 & 165.95 & 35 & \pending\\
-32 & Unrolled restoring & 2,087 & 130 & 7.24 & 1 & \pending\\
-32 & Sequential non-restoring & 368 & 301 & 176.40 & 35 & \pending\\
+8 & Sequential restoring & 52 & 31 & 228.311 & 11 & 4.380 & 48.18 & 220\\
+8 & Unrolled restoring & 135 & 0 & 54.651 & 1 & 18.298 & 18.30 & 20\\
+8 & Sequential non-restoring & 73 & 48 & 279.174 & 11 & 3.582 & 39.40 & 220\\
+16 & Sequential restoring & 94 & 56 & 158.932 & 19 & 6.292 & 119.55 & 380\\
+16 & Unrolled restoring & 527 & 0 & 20.202 & 1 & 49.500 & 49.50 & 20*\\
+16 & Sequential non-restoring & 131 & 89 & 206.356 & 19 & 4.846 & 92.07 & 380\\
+32 & Sequential restoring & 178 & 105 & 127.894 & 35 & 7.819 & 273.66 & 700\\
+32 & Unrolled restoring & 2,079 & 0 & 6.954 & 1 & 143.800 & 143.80 & 20*\\
+32 & Sequential non-restoring & 243 & 170 & 174.125 & 35 & 5.743 & 201.01 & 700\\
 \bottomrule
+\multicolumn{9}{@{}l@{}}{* 50 MHz exceeds the listed maximum.}\\
 \end{longtable}
+\endgroup
 
 \normalsize
 
@@ -280,22 +312,26 @@ Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
 
 \small
 
-\begin{longtable}{@{}rlrrrrr@{}}
+\begingroup
+\setlength{\tabcolsep}{2.75pt}
+\begin{longtable}{@{}rlrrrrrrr@{}}
 \caption{Large widths comparison.}\\
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endfirsthead
 \toprule
-Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Bits & Architecture & LEs & FFs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endhead
-64 & Sequential restoring & 580 & 461 & 137.97 & 67 & \pending\\
-64 & Unrolled restoring & 8,261 & 258 & \textemdash{} & 1 & \pending\\
-64 & Sequential non-restoring & 715 & 590 & 143.00 & 67 & \pending\\
-128 & Sequential restoring & 1,133 & 910 & 94.98 & 131 & \pending\\
-128 & Unrolled restoring & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending\\
-128 & Sequential non-restoring & 1,366 & 1,167 & 96.10 & 131 & \pending\\
+64 & Sequential restoring & 341 & 202 & 124.224 & 67 &8.050 & 539.35 & 1,340\\
+64 & Unrolled restoring & 8,255 & 0 & 2.309 & 1 & 433.000 & 433.09 & 20*\\
+64 & Sequential non-restoring & 468 & 331 & 122.654 & 67 & 8.153 & 546.25 & 1,340\\
+128 & Sequential restoring & 663 & 395 & 83.001 & 131 & 12.048 & 1,578.29 & 2,620\\
+128 & Unrolled restoring & \textemdash{} & \textemdash{} & \textemdash{} & 1 & \pending & \textemdash & 20**\\
+128 & Sequential non-restoring & 917 & 652 & 85.383 & 131 & 11.712 & 1,534.26 & 2,620\\
 \bottomrule
+\multicolumn{9}{@{}l@{}}{* 50 MHz exceeds the listed maximum.\quad ** Timing at 50 MHz is unverified.}\\
 \end{longtable}
+\endgroup
 
 \normalsize
 
@@ -312,17 +348,17 @@ Width & Minimum logic elements & Minimum estimated latency\\\midrule
 8 & Sequential restoring & Unrolled restoring\\
 16 & Sequential restoring & Unrolled restoring\\
 32 & Sequential restoring & Unrolled restoring\\
-64 & Sequential restoring & Sequential non-restoring\\
+64 & Sequential restoring & Unrolled restoring\\
 128 & Sequential restoring & Sequential non-restoring\\
 \bottomrule
 \end{longtable}
 
-At 16 bits, Sequential restoring uses 153 LEs. Unrolled restoring takes 48.33 ns estimated and uses 533 LEs.
+At 16 bits, Sequential restoring uses 94 LEs. Unrolled restoring has an estimated latency of 49.50 ns and uses 527 LEs.
 
-At 128 bits, Sequential restoring uses 1,133 LEs. Sequential non-restoring takes 1,363.16 ns estimated and uses 1,366 LEs.
+At 128 bits, Sequential restoring uses 663 LEs. Sequential non-restoring has an estimated latency of 1,534.26 ns and uses 917 LEs.
 
 
-The 64-bit unrolled divider fitted at 8,261 LEs (37.01\% of the device). Its original TimeQuest run exhausted system commit, so its timing remains resource-limited. The 128-bit unrolled design encountered a synthesis stack overflow before fitting. These are distinct limitations.
+At 64 bits, Unrolled restoring uses 8,255 LEs and has the lowest estimated latency at its listed maximum frequency (433.09 ns at 2.309 MHz). At 50 MHz, the two sequential designs meet the clock target and tie at 1,340 ns. The 128-bit unrolled design encountered a synthesis stack overflow before fitting.
 
 
 \chapter{Part C: Matrix Multiplication Architecture Selection}
@@ -347,25 +383,28 @@ Both systolic variants have a \(3N-2\)-cycle compute window (7, 13, and 19 cycle
 
 \small
 
-\begin{longtable}{@{}rlrrrrr@{}}
+\begingroup
+\setlength{\tabcolsep}{2.75pt}
+\begin{longtable}{@{}r>{\raggedright\arraybackslash}p{0.22\textwidth}rrrrrrr@{}}
 \caption{Matrix results with signed 8-bit inputs.}\\
 \toprule
-Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endfirsthead
 \toprule
-Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns)\\\midrule
+Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]{Latency (ns)\\at max. MHz} & \shortstack[r]{Latency (ns)\\at 50 MHz}\\\midrule
 \endhead
-3 & Sequential & 646 & 0 & 158.28 & 443 & \pending\\
-3 & Systolic (inferred DSPs) & 712 & 9 & 110.06 & 10 & \pending\\
-3 & Systolic (custom Booth--Wallace) & 2,075 & 0 & 98.65 & 10 & \pending\\
-5 & Sequential & 1,590 & 0 & 166.61 & 2,027 & \pending\\
-5 & Systolic (inferred DSPs) & 2,037 & 25 & 101.49 & 16 & \pending\\
-5 & Systolic (custom Booth--Wallace) & 5,694 & 0 & 89.94 & 16 & \pending\\
-7 & Sequential & 2,962 & 0 & 126.97 & 5,539 & \pending\\
-7 & Systolic (inferred DSPs) & 5,060 & 49 & 90.00 & 22 & \pending\\
-7 & Systolic (custom Booth--Wallace) & 12,090 & 0 & 81.36 & 22 & \pending\\
+3 & Sequential & 400 & 0 & 176.460 & 443 & 5.667 & 2,510.48 & 8,860\\
+3 & Systolic (inferred DSPs) & 488 & 9 & 90.934 & 10 & 10.997 & 109.97 & 200\\
+3 & Systolic (custom Booth--Wallace) & 1848 & 0 & 70.447 & 10 & 14.195 & 141.95 & 200\\
+5 & Sequential & 935 & 0 & 154.321 & 2,027 & 6.480 & 13,134.96 & 40,540\\
+5 & Systolic (inferred DSPs) & 1403 & 25 & 76.342 & 16 & 13.099 & 209.58 & 320\\
+5 & Systolic (custom Booth--Wallace) & 5046 & 0 & 65.398 & 16 & 15.291 & 244.66 & 320\\
+7 & Sequential & 1678 & 0 & 125.723 & 5,539 & 7.954 & 44,057.17 & 110,780\\
+7 & Systolic (inferred DSPs) & 3909 & 49 & 65.933 & 22 & 15.167 & 333.67 & 440\\
+7 & Systolic (custom Booth--Wallace) & 10,953 & 0 & 63.399 & 22 & 15.773 & 347.01 & 440\\
 \bottomrule
 \end{longtable}
+\endgroup
 
 \normalsize
 
@@ -439,7 +478,7 @@ Width & Operation & Minimum area & Minimum latency\\\midrule
 32 & Multiplication & Sequential shift-and-add & Booth--Wallace\\
 32 & Division & Sequential restoring & Unrolled restoring\\
 64 & Multiplication & Sequential shift-and-add & Booth--Wallace\\
-64 & Division & Sequential restoring & Sequential non-restoring\\
+64 & Division & Sequential restoring & Unrolled restoring\\
 128 & Multiplication & Sequential shift-and-add & Radix-4 Booth\\
 128 & Division & Sequential restoring & Sequential non-restoring\\
 \bottomrule
