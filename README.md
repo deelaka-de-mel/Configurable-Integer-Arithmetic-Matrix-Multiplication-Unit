@@ -4,6 +4,24 @@ This SystemVerilog project builds integer arithmetic from logic gates, adders, a
 
 The broader goals are to compare latency and logic usage across multiplication architectures, explore restoring, non-restoring, and SRT division, and evaluate throughput and area for 3×3, 5×5, and 7×7 matrices. The original scalar width targets are 8, 16, 32, 64, and 128 bits. Divider RTL, a Dadda multiplier, and comparative synthesis results are still pending.
 
+## UART arithmetic
+
+Use `uart_multiplier_top` as the FPGA top-level module. The default UART settings are 9600 baud, 8 data bits, no parity, and one stop bit, with a 50 MHz FPGA clock. Compile `rtl/Interconnects/com_pkg.sv` first. Include the other SystemVerilog files in `rtl/Interconnects`, `rtl/multipliers/configurable_multiplier.sv`, `rtl/multipliers/booth/radix4_booth.sv`, the four source files in `rtl/multipliers/booth_wallace`, the five source files in `rtl/dividers`, `rtl/matrix/configurable_matrix_multiplier.sv`, and `rtl/matrix/systolic Array/systolic_pe.sv`. Include only one `FullAdder` definition in the build.
+
+The ESP32 sends `A5 01 WIDTH A B` in hex byte notation. `WIDTH` is the literal bit count (`08`, `10`, `20`, `40`, or `80`). Send each unsigned operand least-significant byte first with exactly `WIDTH / 8` bytes. The response contains exactly twice as many bytes as one operand, also least-significant byte first. For example, request `A5 01 08 FF 02` returns `FE 01`.
+
+For division, send `A5 02 WIDTH DIVIDEND DIVISOR`. The response is the quotient followed by the remainder. Each field is `WIDTH / 8` bytes, least-significant byte first. For example, `A5 02 08 FF 0A` returns `19 05` for 255 ÷ 10. A zero divisor returns an all-ones quotient at the selected width and the dividend as the remainder.
+
+`configurable_divider` selects an 8-bit unrolled restoring core, a 16- or 32-bit sequential restoring core, or a 64- or 128-bit sequential non-restoring core. The benchmark's 16- and 32-bit unrolled implementations did not meet the UART system's fixed 50 MHz clock target.
+
+For matrix multiplication, send `A5 03 N A B` with `N` equal to `03`, `05`, or `07`. Each matrix contributes `N * N` signed 8-bit entries in row-major order. For example, `FF` encodes −1. The response is the result matrix in row-major order, with three little-endian bytes per signed entry. A 7×7 result contains 147 bytes. The matrix wrapper shares one multiply-accumulate unit across all three dimensions to limit FPGA usage. Its 19-bit accumulator preserves the full signed result and is sign-extended to 24 bits for transmission.
+
+Send one request at a time and wait for its full response. Unsupported headers are ignored. An incomplete request is discarded after a 100 ms gap between bytes at the default timeout setting. `testbench/uart_multiplier_tb.sv` exercises the three operations, all five scalar widths, and all three matrix sizes.
+
+Open the ESP32 [multiplier sketch](esp32/uart_multiplier_client/uart_multiplier_client.ino) or [divider sketch](esp32/uart_divider_client/uart_divider_client.ino). Both accept a width and two unsigned decimal or `0x` hexadecimal operands. The multiplier prints the full product, and the divider prints the quotient and remainder. Both display results in decimal and hex. Set the Arduino Serial Monitor to 115200 baud and select **Newline** or **Both NL & CR**. The FPGA link uses UART1 at 9600 baud. The sketches default to GPIO 16 for ESP32 RX and GPIO 17 for ESP32 TX. Connect ESP32 RX to FPGA `uart_tx`, ESP32 TX to FPGA `uart_rx`, and connect the grounds. Change the pin constants as needed for your board.
+
+The ESP32 [matrix sketch](esp32/uart_matrix_client/uart_matrix_client.ino) uses the same serial settings and pins. Enter the dimension, then enter each row of A and B on its own line with space-separated decimal values from −128 to 127. The sketch displays the result as a signed decimal matrix.
+
 ## Repository layout
 
 | Directory | Contents |

@@ -1,0 +1,190 @@
+#include <Arduino.h>
+#include <ctype.h>
+#include <string.h>
+
+constexpr int FPGA_RX_PIN = 16;  // Connect to FPGA uart_tx.
+constexpr int FPGA_TX_PIN = 17;  // Connect to FPGA uart_rx.
+constexpr unsigned long FPGA_BAUD = 9600;
+constexpr unsigned long RESPONSE_TIMEOUT_MS = 1000;
+constexpr size_t MAX_OPERAND_BYTES = 16;
+constexpr size_t MAX_PRODUCT_BYTES = 2 * MAX_OPERAND_BYTES;
+
+HardwareSerial fpgaUart(1);
+
+enum class InputStep { Width, OperandA, OperandB };
+InputStep inputStep = InputStep::Width;
+uint8_t width = 0;
+uint8_t operandA[MAX_OPERAND_BYTES];
+uint8_t operandB[MAX_OPERAND_BYTES];
+char inputLine[96];
+size_t inputLength = 0;
+bool lineTooLong = false;
+
+static void printPrompt() {
+    switch (inputStep) {
+        case InputStep::Width:    Serial.print("Width (8, 16, 32, 64, or 128): "); break;
+        case InputStep::OperandA: Serial.print("Operand A (decimal or 0x hex): "); break;
+        case InputStep::OperandB: Serial.print("Operand B (decimal or 0x hex): "); break;
+    }
+}
+
+static uint8_t parseWidth(const char* text) {
+    if (strcmp(text, "8") == 0) return 8;
+    if (strcmp(text, "16") == 0) return 16;
+    if (strcmp(text, "32") == 0) return 32;
+    if (strcmp(text, "64") == 0) return 64;
+    if (strcmp(text, "128") == 0) return 128;
+    return 0;
+}
+
+static int digitValue(char ch) {
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return 10 + ch - 'a';
+    if (ch >= 'A' && ch <= 'F') return 10 + ch - 'A';
+    return -1;
+}
+
+static bool parseOperand(const char* text, uint8_t* bytes, size_t byteCount) {
+    unsigned base = 10;
+    if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
+        text += 2;
+        base = 16;
+    }
+    if (*text == '\0') return false;
+
+    memset(bytes, 0, byteCount);
+    for (; *text != '\0'; ++text) {
+        const int digit = digitValue(*text);
+        if (digit < 0 || static_cast<unsigned>(digit) >= base) return false;
+
+        // Multiply the little-endian value by the input base, then add the digit.
+        unsigned carry = static_cast<unsigned>(digit);
+        for (size_t i = 0; i < byteCount; ++i) {
+            const unsigned value = bytes[i] * base + carry;
+            bytes[i] = static_cast<uint8_t>(value);
+            carry = value >> 8;
+        }
+        if (carry != 0) return false;
+    }
+    return true;
+}
+
+static void printDecimal(const uint8_t* bytes, size_t byteCount) {
+    uint8_t quotient[MAX_PRODUCT_BYTES];
+    memcpy(quotient, bytes, byteCount);
+    char digits[78];  // A 256-bit unsigned integer needs at most 78 digits.
+    size_t digitCount = 0;
+
+    do {
+        // Divide the full value by ten. Each remainder supplies one decimal digit.
+        unsigned remainder = 0;
+        for (size_t i = byteCount; i > 0; --i) {
+            const unsigned value = (remainder << 8) | quotient[i - 1];
+            quotient[i - 1] = static_cast<uint8_t>(value / 10);
+            remainder = value % 10;
+        }
+        digits[digitCount++] = static_cast<char>('0' + remainder);
+        while (byteCount > 0 && quotient[byteCount - 1] == 0) --byteCount;
+    } while (byteCount > 0);
+
+    while (digitCount > 0) Serial.write(digits[--digitCount]);
+}
+
+static void printHex(const uint8_t* bytes, size_t byteCount) {
+    const char hexDigits[] = "0123456789ABCDEF";
+    Serial.print("0x");
+    for (size_t i = byteCount; i > 0; --i) {
+        const uint8_t value = bytes[i - 1];
+        Serial.write(hexDigits[value >> 4]);
+        Serial.write(hexDigits[value & 0x0F]);
+    }
+}
+
+static void multiplyOnFpga() {
+    const size_t operandBytes = width / 8;
+    const size_t productBytes = 2 * operandBytes;
+    uint8_t packet[3 + 2 * MAX_OPERAND_BYTES] = {0xA5, 0x01, width};
+    memcpy(packet + 3, operandA, operandBytes);
+    memcpy(packet + 3 + operandBytes, operandB, operandBytes);
+
+    while (fpgaUart.available() > 0) fpgaUart.read();
+    const size_t packetBytes = 3 + 2 * operandBytes;
+    if (fpgaUart.write(packet, packetBytes) != packetBytes) {
+        Serial.println("Could not send the full request.");
+        return;
+    }
+
+    uint8_t product[MAX_PRODUCT_BYTES];
+    size_t received = 0;
+    const unsigned long startedAt = millis();
+    while (received < productBytes && millis() - startedAt < RESPONSE_TIMEOUT_MS) {
+        const int nextByte = fpgaUart.read();
+        if (nextByte >= 0) product[received++] = static_cast<uint8_t>(nextByte);
+        else delay(1);
+    }
+    if (received != productBytes) {
+        Serial.printf("FPGA response timed out (%u/%u bytes received).\n",
+                      static_cast<unsigned>(received), static_cast<unsigned>(productBytes));
+        return;
+    }
+
+    Serial.print("Product (decimal): ");
+    printDecimal(product, productBytes);
+    Serial.println();
+    Serial.print("Product (hex):     ");
+    printHex(product, productBytes);
+    Serial.println();
+}
+
+static void handleInput(const char* text) {
+    if (inputStep == InputStep::Width) {
+        width = parseWidth(text);
+        if (width != 0) inputStep = InputStep::OperandA;
+        else Serial.println("Choose 8, 16, 32, 64, or 128 bits.");
+    } else {
+        uint8_t* operand = (inputStep == InputStep::OperandA) ? operandA : operandB;
+        if (!parseOperand(text, operand, width / 8)) {
+            Serial.printf("Enter an unsigned value that fits in %u bits.\n",
+                          static_cast<unsigned>(width));
+        } else if (inputStep == InputStep::OperandA) {
+            inputStep = InputStep::OperandB;
+        } else {
+            multiplyOnFpga();
+            inputStep = InputStep::Width;
+        }
+    }
+}
+
+void setup() {
+    Serial.begin(115200);
+    fpgaUart.begin(FPGA_BAUD, SERIAL_8N1, FPGA_RX_PIN, FPGA_TX_PIN);
+    Serial.println("\nFPGA unsigned multiplier");
+    printPrompt();
+}
+
+void loop() {
+    while (Serial.available() > 0) {
+        const char ch = static_cast<char>(Serial.read());
+        if (ch == '\r') continue;
+        if (ch != '\n') {
+            if (inputLength < sizeof(inputLine) - 1) inputLine[inputLength++] = ch;
+            else lineTooLong = true;
+            continue;
+        }
+
+        if (lineTooLong) {
+            Serial.println("Input line is too long.");
+        } else {
+            while (inputLength > 0 && isspace(static_cast<unsigned char>(inputLine[inputLength - 1]))) {
+                --inputLength;
+            }
+            inputLine[inputLength] = '\0';
+            const char* text = inputLine;
+            while (isspace(static_cast<unsigned char>(*text))) ++text;
+            handleInput(text);
+        }
+        inputLength = 0;
+        lineTooLong = false;
+        printPrompt();
+    }
+}

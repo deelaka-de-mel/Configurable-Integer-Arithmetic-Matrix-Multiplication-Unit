@@ -15,6 +15,4 @@ module radix4_booth_comb (
 	assign M_2_bar = ~M_2 + 1'b1;
 
     
-
-
 endmodule
