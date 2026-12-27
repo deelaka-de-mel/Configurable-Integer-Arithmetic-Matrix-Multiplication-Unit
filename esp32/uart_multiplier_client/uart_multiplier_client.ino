@@ -116,11 +116,18 @@ static void multiplyOnFpga() {
 
     uint8_t product[MAX_PRODUCT_BYTES];
     size_t received = 0;
-    const unsigned long startedAt = millis();
-    while (received < productBytes && millis() - startedAt < RESPONSE_TIMEOUT_MS) {
+    fpgaUart.flush(true);  // Wait for TX idle without discarding received bytes.
+    const unsigned long txDoneUs = micros();
+    unsigned long firstByteUs = 0;
+    while (received < productBytes && micros() - txDoneUs < RESPONSE_TIMEOUT_MS * 1000UL) {
+        if (fpgaUart.available() == 0) {
+            // Avoid a millisecond polling delay while timing the first byte.
+            if (received != 0) delay(1);
+            continue;
+        }
+        if (received == 0) firstByteUs = micros() - txDoneUs;
         const int nextByte = fpgaUart.read();
         if (nextByte >= 0) product[received++] = static_cast<uint8_t>(nextByte);
-        else delay(1);
     }
     if (received != productBytes) {
         Serial.printf("FPGA response timed out (%u/%u bytes received).\n",
@@ -134,6 +141,7 @@ static void multiplyOnFpga() {
     Serial.print("Product (hex):     ");
     printHex(product, productBytes);
     Serial.println();
+    Serial.printf("Time to first response byte: %lu us\r\n", firstByteUs);
 }
 
 static void handleInput(const char* text) {
@@ -158,6 +166,7 @@ static void handleInput(const char* text) {
 void setup() {
     Serial.begin(115200);
     fpgaUart.begin(FPGA_BAUD, SERIAL_8N1, FPGA_RX_PIN, FPGA_TX_PIN);
+    fpgaUart.setRxFIFOFull(1);  // Make the first byte available immediately.
     Serial.println("\nFPGA unsigned multiplier");
     printPrompt();
 }
@@ -181,6 +190,7 @@ void loop() {
             inputLine[inputLength] = '\0';
             const char* text = inputLine;
             while (isspace(static_cast<unsigned char>(*text))) ++text;
+            Serial.println(text);
             handleInput(text);
         }
         inputLength = 0;

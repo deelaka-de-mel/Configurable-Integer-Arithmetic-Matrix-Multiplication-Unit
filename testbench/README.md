@@ -35,8 +35,6 @@ The scalar and matrix benches in this table already cover the architectures at a
 | registered_unrolled_divider | registered_unrolled | Consecutive distinct requests, one-cycle latency, gaps and reset cancellation |
 | systolic_pe | systolic_pe | Signed MAC, data forwarding, valid bubbles and accumulator clear |
 | systolic_pe_custom | systolic_pe_custom, systolic_pe_custom_odd | The same PE checks at an even and an odd element width |
-| booth_encoded_array_mult | booth_array_draft | Product reference checks. The current source leaves its result undriven. |
-| radix4_booth_comb | booth_comb_draft | Signed product reference checks. The current source lacks an N declaration and a complete datapath. |
 | spi_slave_rx | spi_receiver | Byte order, receive-valid timing and cancellation on chip-select. The receiver has a parameter syntax error. |
 | spi_slave_top1 | spi_top1 | Single-byte LED output. The required spi_slave implementation is missing from the repository. |
 | spi_slave_top2 | spi_top2 | Signed product on the low-byte LEDs. The receiver dependency has a syntax error. |

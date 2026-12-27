@@ -7,9 +7,9 @@ module radix4_booth_wallace #(
 );
     localparam int ITER = N/2;
 
-    // ---------------------------------------------------------------
+  
     // Block 1: Booth encoders - one per window
-    // ---------------------------------------------------------------
+
     logic [ITER-1:0] neg, sel1, sel2;
 
     genvar gi;
@@ -33,10 +33,10 @@ module radix4_booth_wallace #(
         end
     endgenerate
 
-    // ---------------------------------------------------------------
+   
     // Block 2+3: Partial product rows - magnitude select, NOT-only
     // negation, sign-extended, shifted into position
-    // ---------------------------------------------------------------
+
     localparam int PW = 2*N + 8;
 
     logic [N:0]    magnitude [ITER-1:0];
@@ -55,9 +55,9 @@ module radix4_booth_wallace #(
         end
     endgenerate
 
-    // ---------------------------------------------------------------
+    
     // Correction row: one "+1" bit per negated row, at that row's LSB position
-    // ---------------------------------------------------------------
+    
     logic [PW-1:0] correction_row;
 
     always_comb begin
@@ -67,19 +67,14 @@ module radix4_booth_wallace #(
         end
     end
 
-    // ---------------------------------------------------------------
+
     // Block 4: Wallace tree reduction
-    // ---------------------------------------------------------------
+
     localparam int TOTAL_ROWS = ITER + 1;
 
     // Scalar-returning function: computes how many rows survive after
     // `layer` reduction steps, starting from `start_count` rows.
-    // NOTE: Quartus (and many synthesis tools) do not support functions
-    // that return an unpacked-array type - only scalar return types are
-    // portable across simulator + synthesizer. So instead of building a
-    // whole ROW_COUNTS[] array in one call, this is called once per
-    // layer index, recomputing from scratch each time (cheap - it's all
-    // elaboration-time, not real hardware).
+
     function automatic int row_count_at(input int start_count, input int layer);
         int k;
         int i;
@@ -146,9 +141,9 @@ module radix4_booth_wallace #(
         end
     endgenerate
 
-    // ---------------------------------------------------------------
+
     // Block 5: Final adder
-    // ---------------------------------------------------------------
+    
     logic [PW-1:0] full_result;
 
     assign full_result = layer_rows[NUM_LAYERS][0] + layer_rows[NUM_LAYERS][1];

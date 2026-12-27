@@ -1,6 +1,9 @@
 `timescale 1ns/1ps
 
-module uart_multiplier_tb;
+module uart_multiplier_tb #(
+    parameter int ARCHITECTURE = 0,
+    parameter int SIZE = 8
+);
     localparam int CLK_FREQ = 50_000_000;
     localparam int BAUD = 1_000_000;
     localparam time BIT_TIME = 1000ns;
@@ -13,7 +16,8 @@ module uart_multiplier_tb;
     always #10ns clk = ~clk;
 
     uart_multiplier_top #(
-        .CLK_FREQ(CLK_FREQ), .BAUD(BAUD), .BYTE_TIMEOUT_CYCLES(TIMEOUT_CYCLES)
+        .CLK_FREQ(CLK_FREQ), .BAUD(BAUD), .BYTE_TIMEOUT_CYCLES(TIMEOUT_CYCLES),
+        .ARCHITECTURE(ARCHITECTURE), .SIZE(SIZE)
     ) dut (.*);
 
     task automatic send_byte(input logic [7:0] value);
@@ -125,6 +129,21 @@ module uart_multiplier_tb;
     initial begin
         repeat (5) @(negedge clk);
         rst = 1'b0;
+
+        if (ARCHITECTURE != 0) begin
+            if (ARCHITECTURE <= 6) begin
+                check_request(com_pkg::OP_MULTIPLY, 8'(SIZE), 128'( {SIZE{1'b1}} ), 128'd165);
+                check_request(com_pkg::OP_MULTIPLY, 8'(SIZE), 128'd0, 128'd255);
+            end else if (ARCHITECTURE <= 9) begin
+                check_request(com_pkg::OP_DIVIDE, 8'(SIZE), 128'( {SIZE{1'b1}} ), 128'd10);
+                check_request(com_pkg::OP_DIVIDE, 8'(SIZE), 128'd237, 128'd0);
+            end else begin
+                check_matrix(SIZE, 0);
+                check_matrix(SIZE, 1);
+            end
+            $display("PASS: standalone architecture %0d, size %0d", ARCHITECTURE, SIZE);
+            $finish;
+        end
 
         // Reject an unsupported width, then recover from a truncated operand.
         send_byte(8'ha5);

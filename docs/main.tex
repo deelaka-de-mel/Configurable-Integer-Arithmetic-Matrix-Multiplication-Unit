@@ -2,6 +2,7 @@
 \usepackage[margin=25mm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,graphicx,amsmath,amssymb,booktabs,tabularx,array,longtable}
+\usepackage{capt-of}
 \usepackage{xurl}
 \usepackage[hidelinks,bookmarks=false]{hyperref}
 \usepackage{fancyhdr}
@@ -67,7 +68,7 @@ This report compares configurable SystemVerilog multiplier, divider and matrix m
 
 \chapter{Project Requirements and Evaluation Method}
 \section{Project scope}
-The individual project brief \cite{brief} specifies configurable integer multiplication and division at 8, 16, 32, 64 and 128 bits, and matrix multiplication at dimensions $3\times3$, $5\times5$ and $7\times7$. The scalar designs are evaluated for both logic resources and latency. Matrix selection prioritizes latency. The cores use SystemVerilog RTL from the project repository \cite{repo}, with the benchmark adaptations listed in the appendix.
+The individual project brief \cite{brief} specifies configurable integer multiplication and division at 8, 16, 32, 64 and 128 bits, and matrix multiplication at dimensions $3\times3$, $5\times5$ and $7\times7$. The scalar designs are evaluated for both logic resources and latency. Matrix selection prioritizes latency. The cores use SystemVerilog RTL from the project repository \cite{repo}, with the benchmark adaptations.
 \section{Width-group evaluation strategy}
 The initial comparison uses 16 and 128 bits as the small- and large-width benchmarks. Builds at 8, 32 and 64 bits check whether the same architecture leads across each group. All three matrix dimensions are tested.
 \section{Common Quartus configuration}
@@ -84,7 +85,7 @@ Fitter seed and effort & Seed 1, Auto Fit\\
 DSP inference & Custom Booth--Wallace logic and an inferred-DSP baseline\\
 Arithmetic precision & Unsigned operands for scalar arithmetic, $2W$-bit product, $W$-bit quotient and remainder. Signed matrix products and $16+\lceil\log_2 N\rceil$-bit results.\\
 Timing interface & Registered input and output, virtual data/control pins, one physical clock pin. Top entity \ip{bench}.\\
-Repository revision & \ip{ef0e5a8} and the benchmark variants in the appendix\\
+Repository revision & \ip{ef0e5a8} and the benchmark variants\\
 \bottomrule\end{tabularx}\end{table}
 \FloatBarrier
 
@@ -370,7 +371,13 @@ Each design accumulates \(N\) signed products per output entry at full dot-produ
 \textbf{Sequential (shared radix-2 Booth multiplier).}
 A controller visits one output entry at a time and reuses a signed 8-bit radix-2 Booth multiplier for all \(N^3\) products. It adds each product to a shared accumulator and stores the completed dot product before advancing to the next entry. The multiplier spends \(8N^3\) cycles in its compute state. Start-to-done latency is 443, 2,027, and 5,539 cycles for \(N=3,5,7\), respectively.
 
-\textbf{Systolic (inferred DSPs).}
+\noindent\begin{minipage}{\linewidth}
+\textbf{Systolic (inferred DSPs).}\par\smallskip
+    \centering
+    \includegraphics[width=0.65\linewidth,height=0.28\textheight,keepaspectratio]{images/systolic_arch.png}
+    \captionof{figure}{Systolic array architecture with inferred DSP multipliers.}
+    \label{fig:systolic-arch}
+\end{minipage}\par
 An \(N\times N\) clocked grid assigns one multiply-accumulate processing element to each output entry. Staggered operands move right and down. Each element accumulates a product when both inputs are valid. Quartus maps the signed multiplication operator in each element to an embedded DSP multiplier.
 
 \textbf{Systolic (custom Booth--Wallace).}
@@ -378,7 +385,6 @@ The same clocked grid and staggered schedule use a combinational radix-4 Booth--
 
 Both systolic variants have a \(3N-2\)-cycle compute window (7, 13, and 19 cycles for \(N=3,5,7\)). Their measured start-to-done latencies are 10, 16, and 22 cycles, respectively.
 
-\clearpage
 \section{Benchmark results}
 
 \small
@@ -500,41 +506,9 @@ Dimension & Selected architecture\\\midrule
 
 The selections apply to the measured device, timing corner and registered interface. Missing wide combinational measurements leave the corresponding performance rankings provisional. Logic usage and setup closure should be considered alongside the latency estimate when choosing a design for a fixed system clock.
 
-\appendix\chapter{Experiment Evidence}
-
-
-The guarded stage CSV contains elapsed wall time, sampled peak private memory for the process tree, the Windows Job Object peak commit, measured resources and measured timing. Private memory is sampled once per second and can miss a shorter peak. The kernel peak is shown separately. Historical Quartus virtual-memory figures are outside these measurements.
-
-The original TimeQuest command used the installed default script. Source inspection found combined setup, hold, recovery and removal analysis, multiple operating corners, timing-closure recommendations and optional worst-path reports. A completed comparison log has three corner sections and 100 setup plus 100 hold detailed rows per corner. The failed run did not identify the internal query that triggered memory growth. The new Tcl script omits detailed paths and analyzes a single corner.
-
-
-\begin{longtable}{@{}lrrrrl@{}}
-\caption{Guarded Quartus runs. Elapsed seconds are summed across recorded stages.}\\
-\toprule
-Case & Seconds & Peak private MiB & Peak job MiB & LEs & Last stage\\\midrule
-\endfirsthead
-\toprule
-Case & Seconds & Peak private MiB & Peak job MiB & LEs & Last stage\\\midrule
-\endhead
-\ip{booth4_128} & 22.72 & 471.8 & 492.7 & 2,138 & sta passed\\
-\ip{booth4_64} & 15.62 & 470.8 & 488.8 & 1,086 & sta passed\\
-\ip{divider_128} & 15.43 & 476.8 & 494.4 & 1,133 & sta passed\\
-\ip{divider_16} & 11.23 & 470.6 & 484.9 & 153 & sta passed\\
-\ip{divider_32} & 11.67 & 476.9 & 493.1 & 293 & sta passed\\
-\ip{divider_64} & 12.24 & 475.6 & 490.0 & 580 & sta passed\\
-\ip{divider_8} & 20.73 & 471.8 & 485.4 & 87 & sta passed\\
-\ip{seq_shift_128} & 15.78 & 482.0 & 490.5 & 1,296 & sta passed\\
-\ip{seq_shift_16} & 11.38 & 475.5 & 490.3 & 166 & sta passed\\
-\ip{seq_shift_32} & 11.82 & 472.5 & 492.9 & 334 & sta passed\\
-\ip{seq_shift_64} & 12.43 & 474.3 & 486.8 & 657 & sta passed\\
-\bottomrule
-\end{longtable}
-
-The audit and raw timing evidence accompany the benchmark data. Historical 64-bit unrolled divider timing remains excluded from execution. Further wide combinational timing requires approval.
-
 \raggedright
 
 \begin{thebibliography}{9}
-\bibitem{repo} D. de Mel, \emph{Configurable Integer Arithmetic \& Matrix Multiplication Unit}, GitHub repository. \url{https://github.com/deelaka-de-mel/Configurable-Integer-Arithmetic-Matrix-Multiplication-Unit}. Revision ef0e5a8.
+\bibitem{repo} D. de Mel, \emph{Configurable Integer Arithmetic \& Matrix Multiplication Unit}, GitHub repository. \url{https://github.com/deelaka-de-mel/Configurable-Integer-Arithmetic-Matrix-Multiplication-Unit}.
 \end{thebibliography}
 \end{document}

@@ -9,8 +9,8 @@ module restoring_division_stage #(
     logic [W:0] trial;
 
     assign shifted = aq << 1;
-    assign trial = shifted[2*W:W] - {1'b0, divisor};
+    assign trial = shifted[2*W:W] - {1'b0, divisor};        //trial = A - M
     assign next_aq = trial[W]
         ? shifted
-        : {trial, shifted[W-1:0] | {{(W-1){1'b0}}, 1'b1}};
+        : {trial, shifted[W-1:1], 1'b1};  //make least significant bit 1 and append to (A - M).
 endmodule

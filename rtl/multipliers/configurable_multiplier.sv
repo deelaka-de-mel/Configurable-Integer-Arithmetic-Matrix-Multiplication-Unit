@@ -26,7 +26,7 @@ module configurable_multiplier (
                 .Q({2'b00, latched_b[WIDTH-1:0]}),
                 .result(full_product)
             );
-            assign wallace_product[index] = {{(128-2*WIDTH){1'b0}}, full_product[2*WIDTH-1:0]};
+            assign wallace_product[index] = {{(128-2*WIDTH){1'b0}}, full_product[2*WIDTH-1:0]}; //pads the product upto 128 bits
         end
     endgenerate
 

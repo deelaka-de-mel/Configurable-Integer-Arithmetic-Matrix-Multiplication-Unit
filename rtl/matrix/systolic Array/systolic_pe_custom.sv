@@ -21,7 +21,7 @@ module systolic_pe_custom #(
 
     logic signed [ACC_W-1: 0] accumulator;
 
-    // The repository's Booth-Wallace core uses pairs of multiplier bits.
+    //Booth-Wallace core uses pairs of multiplier bits.
     localparam int MULT_W = W + (W % 2);
     logic signed [MULT_W-1:0] multiplicand, multiplier;
     logic signed [2*MULT_W-1:0] full_product;

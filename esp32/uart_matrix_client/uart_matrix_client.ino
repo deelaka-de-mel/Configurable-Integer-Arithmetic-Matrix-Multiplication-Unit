@@ -23,6 +23,7 @@ static bool readLine(char* line, size_t capacity) {
         } else if (ch == '\n') {
             line[length] = '\0';
             if (tooLong) Serial.println("Input line is too long.");
+            else Serial.println(line);
             return !tooLong;
         } else if (ch != '\r') {
             if (length < capacity - 1) line[length++] = static_cast<char>(ch);
@@ -88,11 +89,18 @@ static void exchangeMatrices(const uint8_t* request, uint8_t dimension) {
 
     uint8_t response[RESULT_ENTRY_BYTES * MAX_ENTRIES];
     size_t received = 0;
-    const unsigned long startedAt = millis();
-    while (received < responseBytes && millis() - startedAt < RESPONSE_TIMEOUT_MS) {
+    fpgaUart.flush(true);  // Wait for TX idle without discarding received bytes.
+    const unsigned long txDoneUs = micros();
+    unsigned long firstByteUs = 0;
+    while (received < responseBytes && micros() - txDoneUs < RESPONSE_TIMEOUT_MS * 1000UL) {
+        if (fpgaUart.available() == 0) {
+            // Avoid a millisecond polling delay while timing the first byte.
+            if (received != 0) delay(1);
+            continue;
+        }
+        if (received == 0) firstByteUs = micros() - txDoneUs;
         const int ch = fpgaUart.read();
         if (ch >= 0) response[received++] = static_cast<uint8_t>(ch);
-        else delay(1);
     }
     if (received != responseBytes) {
         Serial.printf("FPGA response timed out (%u/%u bytes received).\n",
@@ -109,11 +117,13 @@ static void exchangeMatrices(const uint8_t* request, uint8_t dimension) {
         if ((i + 1) % dimension == 0) Serial.println();
         else Serial.print(' ');
     }
+    Serial.printf("Time to first response byte: %lu us\r\n", firstByteUs);
 }
 
 void setup() {
     Serial.begin(115200);
     fpgaUart.begin(FPGA_BAUD, SERIAL_8N1, FPGA_RX_PIN, FPGA_TX_PIN);
+    fpgaUart.setRxFIFOFull(1);  // Make the first byte available immediately.
     Serial.println("\nFPGA signed 8-bit matrix multiplication");
 }
 

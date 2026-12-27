@@ -1,7 +1,9 @@
 module uart_multiplier_top #(
     parameter int unsigned CLK_FREQ = com_pkg::UART_CLK_FREQ_HZ,
     parameter int unsigned BAUD = com_pkg::UART_BAUD,
-    parameter int unsigned BYTE_TIMEOUT_CYCLES = CLK_FREQ / 10
+    parameter int unsigned BYTE_TIMEOUT_CYCLES = CLK_FREQ / 10,
+    parameter int ARCHITECTURE = 0,
+    parameter int SIZE = 8
 )(
     input  logic clk, rst,
     input  logic uart_rx,
@@ -39,25 +41,49 @@ module uart_multiplier_top #(
         .matrix_write_b(matrix_write_b), .matrix_write_index(matrix_write_index)
     );
 
-    assign request_start = (state == RECEIVE) && request_valid;
-    configurable_multiplier multiplier (
-        .clk(clk), .rst(rst), .mul_start(request_start && opcode == OP_MULTIPLY), .width(width),
-        .operand_a(operand_a), .operand_b(operand_b), .mul_done(mul_done), .product(product)
-    );
+    generate
+        if (ARCHITECTURE == 0) begin : g_configurable
+            assign request_start = (state == RECEIVE) && request_valid;
+            configurable_multiplier multiplier (
+                .clk(clk), .rst(rst), .mul_start(request_start && opcode == OP_MULTIPLY), .width(width),
+                .operand_a(operand_a), .operand_b(operand_b), .mul_done(mul_done), .product(product)
+            );
 
-    configurable_divider divider (
-        .clk(clk), .rst(rst), .div_start(request_start && opcode == OP_DIVIDE), .width(width),
-        .dividend(operand_a), .divisor(operand_b), .div_done(div_done),
-        .quotient(quotient), .remainder(remainder)
-    );
+            configurable_divider divider (
+                .clk(clk), .rst(rst), .div_start(request_start && opcode == OP_DIVIDE), .width(width),
+                .dividend(operand_a), .divisor(operand_b), .div_done(div_done),
+                .quotient(quotient), .remainder(remainder)
+            );
 
-    configurable_matrix_multiplier matrix_multiplier (
-        .clk(clk), .rst(rst), .dimension(matrix_dimension),
-        .operand_write(matrix_write), .operand_write_b(matrix_write_b),
-        .operand_index(matrix_write_index), .operand_data(rx_data),
-        .matrix_start(request_start && opcode == OP_MATRIX_MULTIPLY), .matrix_done(matrix_done),
-        .result_index(matrix_result_index), .result_data(matrix_result)
-    );
+            configurable_matrix_multiplier matrix_multiplier (
+                .clk(clk), .rst(rst), .dimension(matrix_dimension),
+                .operand_write(matrix_write), .operand_write_b(matrix_write_b),
+                .operand_index(matrix_write_index), .operand_data(rx_data),
+                .matrix_start(request_start && opcode == OP_MATRIX_MULTIPLY), .matrix_done(matrix_done),
+                .result_index(matrix_result_index), .result_data(matrix_result)
+            );
+
+        end else begin : g_standalone
+            localparam logic [7:0] EXPECTED_OPCODE = ARCHITECTURE <= 6 ? OP_MULTIPLY :
+                ARCHITECTURE <= 9 ? OP_DIVIDE : OP_MATRIX_MULTIPLY;
+            assign request_start = (state == RECEIVE) && request_valid &&
+                opcode == EXPECTED_OPCODE &&
+                ((EXPECTED_OPCODE == OP_MATRIX_MULTIPLY) ?
+                    matrix_dimension == 3'(SIZE) : width == 8'(SIZE));
+
+            uart_standalone_core #(.ARCHITECTURE(ARCHITECTURE), .SIZE(SIZE)) core (
+                .clk(clk), .rst(rst), .start(request_start),
+                .operand_a(operand_a), .operand_b(operand_b),
+                .matrix_write(matrix_write && EXPECTED_OPCODE == OP_MATRIX_MULTIPLY &&
+                    matrix_dimension == 3'(SIZE)),
+                .matrix_write_b(matrix_write_b), .matrix_write_index(matrix_write_index),
+                .matrix_result_index(matrix_result_index), .matrix_data(rx_data),
+                .mul_done(mul_done), .div_done(div_done), .matrix_done(matrix_done),
+                .product(product), .quotient(quotient), .remainder(remainder),
+                .matrix_result(matrix_result)
+            );
+        end
+    endgenerate
 
     assign operand_size = operand_bytes(width);
     assign matrix_element_count = {2'b0, matrix_entries({5'b0, matrix_dimension})};

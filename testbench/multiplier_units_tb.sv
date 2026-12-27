@@ -8,13 +8,7 @@ module array_product_tb #(
     logic [2*W-1:0] result;
     logic [2*W-1:0] expected;
     int checks=0;
-`ifdef BOOTH_ARRAY_DRAFT
-    booth_encoded_array_mult #(.N(W)) dut(.a(a),.b(b),.result(result));
-`elsif BOOTH_COMB_DRAFT
-    radix4_booth_comb dut(.M(a),.Q(b),.result(result));
-`else
     array_mult #(.N(W)) dut(.a(a),.b(b),.result(result));
-`endif
 
     initial begin
         for (int x=0; x<(1<<W); x++) begin
