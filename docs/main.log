@@ -472,6 +472,8 @@ File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman
 (RS)
 )
 Package hyperref Info: Option `pageanchor' set `false' on input line 41.
+File: images/Moratuwa_crest.png Graphic file (type bmp)
+<images/Moratuwa_crest.png>
  [1
 
 ]
@@ -556,15 +558,11 @@ File: images/systolic_arch.png Graphic file (type bmp)
 Chapter 5.
 [11
 
-]
-Chapter 6.
-[12
-
-] [13
+] [12
 
 ] (main.aux)
 
 LaTeX Warning: There were undefined references.
 
  )
-Output written on main.xdv (16 pages, 46904 bytes).
+Output written on main.xdv (15 pages, 43668 bytes).

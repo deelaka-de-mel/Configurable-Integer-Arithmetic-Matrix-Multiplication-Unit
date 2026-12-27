@@ -17,7 +17,7 @@
 \rhead{\thepage}
 \newcommand{\studentname}{Deelaka de Mel}
 \newcommand{\indexnumber}{230121D}
-\newcommand{\crestfile}{university_crest.png}
+\newcommand{\crestfile}{images/Moratuwa_crest.png}
 \newcommand{\reportdate}{30 November 2026}
 \newcommand{\repo}{https://github.com/deelaka-de-mel/Configurable-Integer-Arithmetic-Matrix-Multiplication-Unit}
 \newcommand{\pending}{\textemdash}
@@ -52,7 +52,7 @@
 \vspace{7mm}
 {\Large RTL Design, Verification and FPGA Performance Evaluation\par}
 \vfill
-{\large\textbf{\studentname}\par Index No.: \indexnumber\par}
+{\large\textbf{\studentname}\par Index No: \indexnumber\par}
 \vspace{8mm}
 \vspace{10mm}
 \end{titlepage}
@@ -411,59 +411,6 @@ Size & Architecture & LEs & DSPs & MHz & Cycles & $T_{pd}$ (ns) & \shortstack[r]
 \bottomrule
 \end{longtable}
 \endgroup
-
-\normalsize
-
-\chapter{Functional Verification}
-
-
-Scalar reference checks cover the unsigned comparison interfaces and native signed Booth modes. The SystemVerilog benches cover boundary and seeded random operands, division identities and sequential reset recovery. Matrix checks compare entire results and check the systolic MAC count for every processing element. Counts below include completed checks from the current suite. A missing count is an unverified case.
-
-
-\small
-
-\begin{longtable}{@{}lrrrrr@{}}
-\caption{Scalar RTL checks per width.}\\
-\toprule
-Architecture and mode & 8 & 16 & 32 & 64 & 128\\\midrule
-\endfirsthead
-\toprule
-Architecture and mode & 8 & 16 & 32 & 64 & 128\\\midrule
-\endhead
-Configurable array & 166 & 168 & 172 & 180 & 196\\
-Combinational shift-and-add & 166 & 168 & 172 & 180 & 196\\
-Sequential shift-and-add & 167 & 169 & 173 & 181 & 197\\
-Radix-2 Booth & 167 & 169 & 173 & 181 & 197\\
-Radix-4 Booth & 167 & 169 & 173 & 181 & 197\\
-Booth--Wallace & 166 & 168 & 172 & 180 & 196\\
-Sequential restoring & 65,703 & 169 & 173 & 181 & 197\\
-Unrolled restoring & 65,702 & 168 & 172 & 180 & 196\\
-Sequential non-restoring & 65,703 & 169 & 173 & 181 & 197\\
-Radix-2 Booth (signed) & 167 & 169 & 173 & 181 & 197\\
-Radix-4 Booth (signed) & 167 & 169 & 173 & 181 & 197\\
-Booth--Wallace (signed) & 166 & 168 & 172 & 180 & 196\\
-\bottomrule
-\end{longtable}
-
-\begin{longtable}{@{}rlrrr@{}}
-\caption{Matrix RTL reference checks and observed cycle counts.}\\
-\toprule
-Size & Architecture & Passed & Compute cycles & Start to done\\\midrule
-\endfirsthead
-\toprule
-Size & Architecture & Passed & Compute cycles & Start to done\\\midrule
-\endhead
-3 & Sequential & 25 & 216 & 443\\
-3 & Systolic (inferred DSPs) & 25 & 7 & 10\\
-3 & Systolic (custom Booth--Wallace) & 25 & 7 & 10\\
-5 & Sequential & 25 & 1,000 & 2,027\\
-5 & Systolic (inferred DSPs) & 25 & 13 & 16\\
-5 & Systolic (custom Booth--Wallace) & 25 & 13 & 16\\
-7 & Sequential & 25 & 2,744 & 5,539\\
-7 & Systolic (inferred DSPs) & 25 & 19 & 22\\
-7 & Systolic (custom Booth--Wallace) & 25 & 19 & 22\\
-\bottomrule
-\end{longtable}
 
 \normalsize
 
